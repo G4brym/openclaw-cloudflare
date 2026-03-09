@@ -21,8 +21,8 @@ ES module TypeScript project (`"type": "module"`) with no build/bundle step — 
 
 ```
 src/index.ts          Plugin interface — exports {id, name, register()}
-                      register() receives OpenClaw API (logger, registerHttpHandler)
-                      Creates JWT verifier if teamDomain is configured, registers HTTP handler
+                      register() receives OpenClaw API (logger, registerHttpRoute)
+                      Creates JWT verifier if teamDomain is configured, registers prefix HTTP route on "/"
 
 src/tunnel/access.ts  JWT verification — JWKS fetching with 10min cache, RS256/ES256
                       Uses Node.js WebCrypto (no external crypto deps)
