@@ -8,6 +8,19 @@ type PluginConfig = {
   };
 };
 
+type HttpRouteAuth = "gateway" | "plugin";
+
+type HttpRouteMatch = "exact" | "prefix";
+
+type HttpRouteHandler = (req: IncomingMessage, res: ServerResponse) => Promise<boolean> | boolean;
+
+type RegisterHttpRouteOptions = {
+  path: string;
+  auth: HttpRouteAuth;
+  match?: HttpRouteMatch;
+  handler: HttpRouteHandler;
+};
+
 export default {
   id: "openclaw-cloudflare",
   name: "Cloudflare",
@@ -15,7 +28,7 @@ export default {
   register(api: {
     pluginConfig?: PluginConfig;
     logger: { info: (msg: string) => void; warn: (msg: string) => void; error: (msg: string) => void };
-    registerHttpHandler(handler: (req: IncomingMessage, res: ServerResponse) => Promise<boolean> | boolean): void;
+    registerHttpRoute(options: RegisterHttpRouteOptions): void;
   }) {
     const config = api.pluginConfig?.access;
     const teamDomain = config?.teamDomain;
@@ -32,22 +45,27 @@ export default {
 
     api.logger.info(`[cloudflare] Access JWT verifier active for ${teamDomain}.cloudflareaccess.com`);
 
-    api.registerHttpHandler(async (req: IncomingMessage, _res: ServerResponse) => {
-      // Always strip identity headers to prevent spoofing from untrusted clients
-      delete req.headers["x-openclaw-user-email"];
-      delete req.headers["x-openclaw-auth-source"];
+    api.registerHttpRoute({
+      path: "/",
+      auth: "gateway",
+      match: "prefix",
+      handler: async (req: IncomingMessage, _res: ServerResponse) => {
+        // Always strip identity headers to prevent spoofing from untrusted clients
+        delete req.headers["x-openclaw-user-email"];
+        delete req.headers["x-openclaw-auth-source"];
 
-      const jwtHeader = req.headers["cf-access-jwt-assertion"];
-      const token = Array.isArray(jwtHeader) ? jwtHeader[0] : jwtHeader;
-      if (!token) return false;
+        const jwtHeader = req.headers["cf-access-jwt-assertion"];
+        const token = Array.isArray(jwtHeader) ? jwtHeader[0] : jwtHeader;
+        if (!token) return false;
 
-      const user = await verifier.verify(token);
-      if (user) {
-        req.headers["x-openclaw-user-email"] = user.email;
-        req.headers["x-openclaw-auth-source"] = "cloudflare-access";
-      }
+        const user = await verifier.verify(token);
+        if (user) {
+          req.headers["x-openclaw-user-email"] = user.email;
+          req.headers["x-openclaw-auth-source"] = "cloudflare-access";
+        }
 
-      return false;
+        return false;
+      },
     });
   },
 };

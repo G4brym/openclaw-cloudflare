@@ -16,7 +16,7 @@ function createMockApi(pluginConfig?: Record<string, unknown>) {
       warn: vi.fn(),
       error: vi.fn(),
     },
-    registerHttpHandler: vi.fn(),
+    registerHttpRoute: vi.fn(),
   };
 }
 
@@ -41,7 +41,7 @@ describe("cloudflare plugin", () => {
     plugin.register(api);
 
     expect(api.logger.warn).toHaveBeenCalledWith(expect.stringContaining("no teamDomain configured"));
-    expect(api.registerHttpHandler).not.toHaveBeenCalled();
+    expect(api.registerHttpRoute).not.toHaveBeenCalled();
   });
 
   it("does nothing when pluginConfig is absent", async () => {
@@ -50,7 +50,7 @@ describe("cloudflare plugin", () => {
 
     plugin.register(api);
 
-    expect(api.registerHttpHandler).not.toHaveBeenCalled();
+    expect(api.registerHttpRoute).not.toHaveBeenCalled();
   });
 
   it("creates verifier and registers HTTP handler when teamDomain is set", async () => {
@@ -67,7 +67,14 @@ describe("cloudflare plugin", () => {
       audience: "my-aud",
     });
     expect(api.logger.info).toHaveBeenCalledWith(expect.stringContaining("myteam.cloudflareaccess.com"));
-    expect(api.registerHttpHandler).toHaveBeenCalledTimes(1);
+    expect(api.registerHttpRoute).toHaveBeenCalledTimes(1);
+    expect(api.registerHttpRoute).toHaveBeenCalledWith(
+      expect.objectContaining({
+        path: "/",
+        auth: "gateway",
+        match: "prefix",
+      }),
+    );
   });
 
   describe("HTTP handler", () => {
@@ -79,7 +86,8 @@ describe("cloudflare plugin", () => {
       const api = createMockApi(config);
       plugin.register(api);
 
-      const handler = api.registerHttpHandler.mock.calls[0][0];
+      const routeOpts = api.registerHttpRoute.mock.calls[0][0];
+      const handler = routeOpts.handler;
       return { handler, mockVerifier };
     }
 
